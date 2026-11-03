@@ -119,3 +119,7 @@ select, input[type="number"] {
 .calculate-button:hover {
     background-color: #3440c9;
 }
+.calculate-button:disabled {
+    background-color: #666;
+    cursor: not-allowed;
+}

@@ -14,8 +14,8 @@ export function createProject(name = 'New stakeout') {
         mapLayers: [], mapView: { type: 'local' }, fieldbook: [], diagnostics: [] };
 }
 /** Returns a replacement project only after every CSV row has been validated. */
-export function importCsvProject(project, text, fileName = 'Manual points.csv') {
-    const parsed = parsePointsCsv(text);
+export function importCsvProject(project, text, fileName = 'Manual points.csv', options = {}) {
+    const parsed = parsePointsCsv(text, options);
     return { ...project, revision: project.revision + 1,
         sourceFiles: [{ ...parsed.source, name: fileName }], sourcePoints: parsed.points,
         pointDefaults: parsed.pointDefaults, setups: [], observations: [], calculatedPoints: [], surveyReduction: null,
@@ -45,7 +45,7 @@ export function importSurveyProject(project, text, fileName = 'Manual points', o
     if (xmlCandidate || /\.(?:xml|landxml)$/i.test(fileName)) {
         return importLandXMLProject(project, text, fileName, options);
     }
-    return importCsvProject(project, text, fileName);
+    return importCsvProject(project, text, fileName, options);
 }
 export function pointById(project, id) {
     const point = project.sourcePoints.find(point => point.id === id);

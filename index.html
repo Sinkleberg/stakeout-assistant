@@ -26,9 +26,17 @@
 
     <div class="container">
         <h2>Load Points</h2>
-        <p>Enter points in CSV format (Name,X,Y,Z,h), paste LandXML 1.1, or upload a file:</p>
-        <p>Example: (use comma as field separator)<br>
+        <p>Paste CSV points or LandXML 1.1, or choose a file. For CSV, start at the header or first point.</p>
+        <label for="csvAxisOrder">CSV coordinate order</label>
+        <select id="csvAxisOrder">
+            <option value="header">Use the file header</option>
+            <option value="EN">East, North</option>
+            <option value="NE">North, East</option>
+        </select>
+        <p>For CSV rows without a header, select their coordinate order before loading. In an X,Y header, X is easting and Y is northing.</p>
+        <p>CSV example<br>
             <code>
+                Name,Easting,Northing,Z,h <br>
                 100,58015.6241,-28942.0209,338.4000,1.35 <br>
                 101,58122.6924,-29031.5002,338.6500,5.00 <br>
             </code></p>
@@ -48,8 +56,8 @@
             <thead>
                 <tr>
                     <th>Point Name</th>
-                    <th>X</th>
-                    <th>Y</th>
+                    <th>Easting (m)</th>
+                    <th>Northing (m)</th>
                     <th>Z</th>
                     <th>Instrument/Target Height</th>
                 </tr>
@@ -111,7 +119,7 @@
             </ul>
         </div>
 
-        <button class="calculate-button" id="calculatePolar">Calculate and add row to Fieldbook</button>
+        <button class="calculate-button" id="calculatePolar" disabled>Calculate and add row to Fieldbook</button>
         <div id="polarResult" class="result"></div>
         <br>
     </div>

@@ -1,0 +1,125 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import { DOMParser } from '@xmldom/xmldom';
+
+// Exercise the offline entry point against its own markup without a browser dependency.
+function openFieldbook() {
+    const html = fs.readFileSync(new URL('../dist/stakeout-assistant.html', import.meta.url), 'utf8');
+    const document = new DOMParser().parseFromString(html, 'text/html');
+    const control = id => document.getElementById(id);
+    function addBrowserMethods(node) {
+        const handlers = new Map();
+        node.addEventListener = (name, handler) => handlers.set(name, handler);
+        node.fire = name => handlers.get(name)({ target: node });
+        node.append = (...children) => children.forEach(child => node.appendChild(child));
+        node.dataset = {};
+        node.style = {};
+        node.classList = { add() {}, remove() {}, toggle() {} };
+        node.replaceChildren = () => { node.textContent = ''; };
+        return node;
+    }
+    const create = document.createElement.bind(document);
+    document.createElement = tag => addBrowserMethods(create(tag));
+    for (const node of Array.from(document.getElementsByTagName('*'))) {
+        if (!node.hasAttribute('id')) continue;
+        addBrowserMethods(node);
+        node.value = node.getAttribute('value') ?? '';
+        node.disabled = node.hasAttribute('disabled');
+        if (node.tagName === 'select') {
+            node.value = node.getElementsByTagName('option')[0]?.getAttribute('value') ?? '';
+            node.add = () => {};
+        }
+        if (node.tagName === 'table') {
+            const body = node.getElementsByTagName('tbody')[0];
+            node.tBodies = [body];
+            body.replaceChildren = () => { body.textContent = ''; };
+            body.insertRow = () => {
+                const row = body.appendChild(document.createElement('tr'));
+                row.insertCell = () => row.appendChild(document.createElement('td'));
+                return row;
+            };
+        }
+    }
+    vm.runInNewContext(document.getElementsByTagName('script')[0].textContent, { document, Option: class {} });
+    return control;
+}
+
+test('Offline Calculate stays disabled after an edit or rejected load until the new points load', async () => {
+    const control = openFieldbook();
+    const input = control('pointInput'), calculate = control('calculatePolar'), order = control('csvAxisOrder');
+    const rows = control('Field-book-Table').tBodies[0].getElementsByTagName('tr');
+    const load = () => control('loadPoints').fire('click');
+    assert.equal(calculate.disabled, true);
+    input.value = 'S,0,0,2\nR,0,10,2\nT,10,0,2';
+    order.value = 'EN';
+    await load();
+    assert.equal(calculate.disabled, false);
+
+    input.value = input.value.replace('T,10', 'T,20');
+    input.fire('input');
+    assert.equal(calculate.disabled, true);
+    calculate.fire('click');
+    assert.equal(rows.length, 0);
+    order.value = 'header';
+    order.fire('change');
+    await load();
+    assert.equal(calculate.disabled, true);
+    calculate.fire('click');
+    assert.match(control('fileWarning').textContent, /without a header/);
+    assert.equal(rows.length, 0);
+
+    order.value = 'EN';
+    order.fire('change');
+    await load();
+    assert.equal(calculate.disabled, false);
+    calculate.fire('click');
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].getElementsByTagName('td')[5].textContent, '20.000');
+    order.value = 'NE';
+    order.fire('change');
+    assert.equal(calculate.disabled, true);
+});
+
+test('A late file read cannot enable Calculate or replace newer input', async () => {
+    const control = openFieldbook();
+    const file = control('fileInput'), input = control('pointInput'), calculate = control('calculatePolar');
+    const oldText = 'Name,E,N,Z\nS,0,0,2\nR,0,10,2\nT,10,0,2';
+    const newText = oldText.replace('T,10', 'T,20');
+    input.value = oldText;
+    await control('loadPoints').fire('click');
+    assert.equal(calculate.disabled, false);
+    const read = Promise.withResolvers();
+    file.files = [{ name: 'points.txt', size: oldText.length, text: () => read.promise }];
+    file.fire('change');
+    assert.equal(calculate.disabled, true);
+    const loaded = control('loadPoints').fire('click');
+    input.value = newText;
+    input.fire('input');
+    read.resolve(oldText);
+    await loaded;
+    assert.equal(input.value, newText);
+    assert.equal(calculate.disabled, true);
+});
+
+test('An uploaded CSV with a conflicting header can be retried with the correct order', async () => {
+    const control = openFieldbook();
+    const file = control('fileInput'), order = control('csvAxisOrder'), calculate = control('calculatePolar');
+    const text = 'Name,North,East,Z\nS,0,0,2\nR,10,0,2\nT,0,20,2';
+    order.value = 'EN';
+    file.files = [{ name: 'points.txt', size: text.length, text: async () => text }];
+    file.fire('change');
+    await control('loadPoints').fire('click');
+    assert.equal(calculate.disabled, true);
+    assert.equal(control('pointInput').value, text);
+    assert.match(control('fileWarning').textContent, /header specifies North, East/);
+    order.value = 'header';
+    order.fire('change');
+    await control('loadPoints').fire('click');
+    assert.equal(calculate.disabled, false);
+    calculate.fire('click');
+    const cells = control('Field-book-Table').tBodies[0].getElementsByTagName('td');
+    assert.equal(cells[3].textContent, '100.0000');
+    assert.equal(cells[5].textContent, '20.000');
+});

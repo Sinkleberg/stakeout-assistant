@@ -19,5 +19,5 @@ jobs:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
       - run: npm ci --ignore-scripts
-      - run: npm test
       - run: npm run build
+      - run: npm test

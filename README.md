@@ -5,8 +5,10 @@ Stakeout Assistant prepares a fieldbook for total-station stakeout from CSV coor
 ## How to use it
 
 1. Download the [standalone HTML file](dist/stakeout-assistant.html) and open it in your browser. It works offline.
-2. Select a CSV or LandXML file with **Choose File**, or paste its contents and click **Load Points**. To try the tool, use the [sample CSV](tests/fixtures/example.csv).
+2. Select a CSV or LandXML file with **Choose File**, or paste its contents and click **Load Points**. For CSV rows without a header, first select **East, North** or **North, East**. To try the tool, use the [sample CSV](tests/fixtures/example.csv).
 3. Select the station, orientation and target points. With the sample, use `ST1` as the station, `OR1` as the orientation and `P1` as the target.
 4. Click **Calculate and add row to Fieldbook**. Repeat for each target, then click **Download Field-book CSV** before closing or refreshing the page.
 
-For your own CSV, use `Name,X,Y,Z,h`. In metres, `X` is easting, `Y` is northing and `Z` is ground elevation. The optional `h` is the instrument height at a station or the prism height at a target. It defaults to zero.
+For your own CSV, use a header such as `Name,Easting,Northing,Z,h` or `Name,Northing,Easting,Z,h`. The legacy `Name,X,Y,Z,h` header means easting first. Coordinates and ground elevation are in metres. The optional `h` is the instrument height at a station or the prism height at a target. It defaults to zero.
+
+After editing the point data or changing the CSV order, click **Load Points** again. A successful load enables **Calculate**.
