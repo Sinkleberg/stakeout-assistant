@@ -123,3 +123,49 @@ test('An uploaded CSV with a conflicting header can be retried with the correct 
     assert.equal(cells[3].textContent, '100.0000');
     assert.equal(cells[5].textContent, '20.000');
 });
+
+test('Changing the X/Y convention requires a reload and preserves historical fieldbook rows', async () => {
+    const control = openFieldbook();
+    const convention = control('csvXYConvention'), calculate = control('calculatePolar');
+    const rows = control('Field-book-Table').tBodies[0].getElementsByTagName('tr');
+    control('pointInput').value = 'Name,X,Y,Z,h\nS,20,50,10,1.5\nR,30,50,10,1.5\nT,20,60,10,1.5';
+    assert.equal(convention.value, 'EN');
+    await control('loadPoints').fire('click');
+    calculate.fire('click');
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].getElementsByTagName('td')[3].textContent, '300.0000');
+    assert.equal(rows[0].getElementsByTagName('td')[5].textContent, '10.000');
+
+    convention.value = 'NE';
+    convention.fire('change');
+    assert.equal(calculate.disabled, true);
+    assert.match(control('fileWarning').textContent, /X\/Y convention changed/);
+    calculate.fire('click');
+    assert.equal(rows.length, 1);
+    await control('loadPoints').fire('click');
+    assert.equal(calculate.disabled, false);
+    const stationCells = control('pointsTable').tBodies[0].getElementsByTagName('tr')[0].getElementsByTagName('td');
+    assert.equal(stationCells[1].textContent, '50.000');
+    assert.equal(stationCells[2].textContent, '20.000');
+    calculate.fire('click');
+    assert.equal(rows.length, 2);
+    assert.equal(rows[0].getElementsByTagName('td')[3].textContent, '300.0000');
+    assert.match(rows[0].getElementsByTagName('td')[2].textContent, /\*/);
+    assert.equal(rows[1].getElementsByTagName('td')[3].textContent, '100.0000');
+    assert.equal(rows[1].getElementsByTagName('td')[5].textContent, '10.000');
+});
+
+test('An uploaded X/Y CSV uses the selected PREGEO convention', async () => {
+    const control = openFieldbook();
+    const text = 'Name,X,Y,Z,h\nS,20,50,10,1.5\nR,30,50,10,1.5\nT,20,60,10,1.5';
+    control('csvXYConvention').value = 'NE';
+    const file = control('fileInput');
+    file.files = [{ name: 'pregeo-points.csv', size: text.length, text: async () => text }];
+    file.fire('change');
+    await control('loadPoints').fire('click');
+    assert.equal(control('calculatePolar').disabled, false);
+    control('calculatePolar').fire('click');
+    const cells = control('Field-book-Table').tBodies[0].getElementsByTagName('td');
+    assert.equal(cells[3].textContent, '100.0000');
+    assert.equal(cells[5].textContent, '10.000');
+});

@@ -40,15 +40,16 @@ function readCsvRecords(text) {
     endRow();
     return rows;
 }
-function headerAxisOrder(fields) {
+function headerAxisOrder(fields, csvXYConvention) {
     const names = fields.map(value => value.trim().toLowerCase());
     // Some field lists join the name and first axis labels, e.g. "nome NORD, EST, Quota, href".
     const joined = names[0].match(/^(\S+)\s+(\S+)$/);
     if (joined) names.splice(0, 1, joined[1], joined[2]);
     if (![4, 5].includes(names.length) || !['name', 'pointname', 'nome', 'punto'].includes(names[0]) ||
         !['z', 'elevation', 'quota'].includes(names[3])) return null;
-    const east = ['x', 'e', 'east', 'easting', 'est'];
-    const north = ['y', 'n', 'north', 'northing', 'nord'];
+    const [eastAxis, northAxis] = csvXYConvention === 'NE' ? ['y', 'x'] : ['x', 'y'];
+    const east = [eastAxis, 'e', 'east', 'easting', 'est'];
+    const north = [northAxis, 'n', 'north', 'northing', 'nord'];
     if (east.includes(names[1]) && north.includes(names[2])) return 'EN';
     if (north.includes(names[1]) && east.includes(names[2])) return 'NE';
     return null;
@@ -65,10 +66,11 @@ function csvNumber(value, label, line, issues, optional = false) {
     if (!Number.isFinite(number)) issues.push({ line, message: `${label} must be a finite number.` });
     return number;
 }
-/** Without an order option, headerless CSV retains the legacy East, North order. */
-export function parsePointsCsv(text, { csvAxisOrder } = {}) {
+/** Headerless CSV and X/Y headers retain their legacy defaults unless explicitly configured. */
+export function parsePointsCsv(text, { csvAxisOrder, csvXYConvention = 'EN' } = {}) {
     if (typeof text !== 'string') throw new TypeError('CSV input must be text.');
     if (csvAxisOrder !== undefined && !['header', 'EN', 'NE'].includes(csvAxisOrder)) throw new RangeError('Unknown CSV coordinate order.');
+    if (!['EN', 'NE'].includes(csvXYConvention)) throw new RangeError('Unknown CSV X/Y convention.');
     if (text.length > 10 * 1024 * 1024) throw new CsvValidationError([{ line: 1, message: 'Maximum CSV size: 10 MB.' }]);
     const clean = text.replace(/^\uFEFF/, '');
     if (/^\s*(?:<\?xml|<(?:\w+:)?LandXML\b)/i.test(clean)) {
@@ -76,7 +78,7 @@ export function parsePointsCsv(text, { csvAxisOrder } = {}) {
     }
     const records = readCsvRecords(clean), issues = [], points = [], defaults = {}, names = new Set();
     const firstRecord = records[0];
-    const header = firstRecord && headerAxisOrder(firstRecord.fields);
+    const header = firstRecord && headerAxisOrder(firstRecord.fields, csvXYConvention);
     if (header) records.shift();
     if (!records.length) throw new CsvValidationError([{ line: 1, message: 'No points found in CSV input.' }]);
     if (csvAxisOrder === 'header' && !header) {
@@ -105,7 +107,7 @@ export function parsePointsCsv(text, { csvAxisOrder } = {}) {
         defaults[point.id] = { instrumentHeight: h, targetHeight: h };
     }
     if (issues.length) throw new CsvValidationError(issues);
-    return { points, pointDefaults: defaults, source: { format: 'csv', axisOrder: axisOrder === 'NE' ? 'NEZ->ENZ' : 'XYZ=ENZ', text: clean } };
+    return { points, pointDefaults: defaults, source: { format: 'csv', axisOrder: axisOrder === 'NE' ? 'NEZ->ENZ' : 'XYZ=ENZ', csvXYConvention, text: clean } };
 }
 function encodeCsvCell(value, protectFormula = false) {
     let text = String(value ?? '');

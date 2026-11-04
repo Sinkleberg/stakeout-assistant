@@ -115,7 +115,10 @@ function renderFieldbook() {
 }
 function loadInput(text = element('pointInput').value) {
     element('calculatePolar').disabled = true;
-    project = importSurveyProject(project, text, inputFileName, { csvAxisOrder: element('csvAxisOrder').value });
+    project = importSurveyProject(project, text, inputFileName, {
+        csvAxisOrder: element('csvAxisOrder').value,
+        csvXYConvention: element('csvXYConvention').value
+    });
     renderPoints();
     renderFieldbook();
     renderSurveyReduction();
@@ -224,6 +227,10 @@ element('pointInput').addEventListener('input', () => {
 element('csvAxisOrder').addEventListener('change', () => {
     if (pendingFileRead || (!element('calculatePolar').disabled && project.sourceFiles[0]?.format === 'landxml')) return;
     requirePointLoad('CSV coordinate order changed. Load the points before calculating.');
+});
+element('csvXYConvention').addEventListener('change', () => {
+    if (pendingFileRead || (!element('calculatePolar').disabled && project.sourceFiles[0]?.format === 'landxml')) return;
+    requirePointLoad('CSV X/Y convention changed. Load the points before calculating.');
 });
 element('chooseFile').addEventListener('click', () => element('fileInput').click());
 element('fileInput').addEventListener('change', event => {

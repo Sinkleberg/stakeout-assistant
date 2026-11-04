@@ -39,6 +39,51 @@ test('CSV import rejects a missing or conflicting order before accepting points'
     assert.throws(() => parsePointsCsv('Name,N,E,Z,h\n' + example, { csvAxisOrder: 'EN' }), /header specifies North, East/);
     assert.throws(() => parsePointsCsv(example, { csvAxisOrder: 'unknown' }), /Unknown CSV coordinate order/);
 });
+test('X/Y conventions preserve the legacy default and retain the selected import convention', () => {
+    const text = 'Name,X,Y,Z,h\n100,9064.505,852.533,14.740,1.531';
+    const legacy = parsePointsCsv(text);
+    assert.deepEqual([legacy.points[0].e, legacy.points[0].n], [9064.505, 852.533]);
+    assert.equal(legacy.source.csvXYConvention, 'EN');
+    const project = importSurveyProject(createProject(), text, 'points.csv', { csvXYConvention: 'NE' });
+    assert.deepEqual([project.sourcePoints[0].e, project.sourcePoints[0].n], [852.533, 9064.505]);
+    assert.equal(project.sourceFiles[0].csvXYConvention, 'NE');
+    assert.equal(project.sourceFiles[0].axisOrder, 'NEZ->ENZ');
+    assert.equal(project.sourceFiles[0].text, text);
+    assert.equal(project.pointDefaults['point-1'].instrumentHeight, 1.531);
+    assert.equal(project.sourcePoints[0].z, 14.740);
+});
+test('X/Y conventions follow labels in either column order and support joined headers', () => {
+    for (const [header, values, csvXYConvention] of [
+        ['Name,X,Y,Z', '10,20', 'EN'], ['Name,Y,X,Z', '20,10', 'EN'],
+        ['Name,X,Y,Z', '20,10', 'NE'], ['Name,Y,X,Z', '10,20', 'NE'],
+        ['nome X, Y, Quota, href', '20,10', 'NE']
+    ]) {
+        const parsed = parsePointsCsv(header + '\nP,' + values + ',3', { csvAxisOrder: 'header', csvXYConvention });
+        assert.deepEqual([parsed.points[0].e, parsed.points[0].n], [10, 20]);
+    }
+});
+test('The X/Y convention does not override explicit axes or the order of headerless rows', () => {
+    for (const [header, values, csvAxisOrder] of [
+        ['Name,Easting,Northing,Z', '10,20', 'header'],
+        ['Name,Northing,Easting,Z', '20,10', 'header'],
+        ['nome NORD, EST, Quota, href', '20,10', 'header'],
+        ['', '10,20', 'EN'], ['', '20,10', 'NE']
+    ]) {
+        const text = (header ? header + '\n' : '') + 'P,' + values + ',3';
+        const parsed = parsePointsCsv(text, { csvAxisOrder, csvXYConvention: 'NE' });
+        assert.deepEqual([parsed.points[0].e, parsed.points[0].n], [10, 20]);
+    }
+    assert.throws(() => parsePointsCsv('Name,Easting,Northing,Z\nP,10,20,3', {
+        csvAxisOrder: 'NE', csvXYConvention: 'NE'
+    }), /header specifies East, North/);
+});
+test('X/Y convention validation rejects invalid options and conflicting column orders', () => {
+    const text = 'Name,X,Y,Z\nP,20,10,3';
+    for (const csvXYConvention of ['unknown', '', null, 0]) {
+        assert.throws(() => parsePointsCsv(text, { csvXYConvention }), /Unknown CSV X\/Y convention/);
+    }
+    assert.throws(() => parsePointsCsv(text, { csvXYConvention: 'NE', csvAxisOrder: 'EN' }), /header specifies North, East/);
+});
 test('Quoted names with commas and escaped quotes are read correctly',()=>{
     const parsed=parsePointsCsv('"P, ""A""",1,2,3,1.6');assert.equal(parsed.points[0].name,'P, "A"');
 });

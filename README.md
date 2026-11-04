@@ -9,6 +9,8 @@ Stakeout Assistant prepares a fieldbook for total-station stakeout from CSV coor
 3. Select the station, orientation and target points. With the sample, use `ST1` as the station, `OR1` as the orientation and `P1` as the target.
 4. Click **Calculate and add row to Fieldbook**. Repeat for each target, then click **Download Field-book CSV** before closing or refreshing the page.
 
-For your own CSV, use a header such as `Name,Easting,Northing,Z,h` or `Name,Northing,Easting,Z,h`. The legacy `Name,X,Y,Z,h` header means easting first. Coordinates and ground elevation are in metres. The optional `h` is the instrument height at a station or the prism height at a target. It defaults to zero.
+For your own CSV, use a header such as `Name,Easting,Northing,Z,h` or `Name,Northing,Easting,Z,h`. The legacy `Name,X,Y,Z,h` header means easting first by default. For X/Y coordinates declared in the PREGEO convention, select **X = North, Y = East (PREGEO)** under **CSV X/Y convention** before loading. This setting only changes the meaning of X/Y labels; explicit Easting/Northing headers and LandXML keep their declared axes. The selected convention is retained in the CSV import metadata.
 
-After editing the point data or changing the CSV order, click **Load Points** again. A successful load enables **Calculate**.
+Coordinates and ground elevation are in metres. The optional `h` is the instrument height at a station or the prism height at a target. It defaults to zero.
+
+After editing the point data or changing the CSV order or X/Y convention, click **Load Points** again. A successful load enables **Calculate**.

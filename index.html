@@ -33,7 +33,13 @@
             <option value="EN">East, North</option>
             <option value="NE">North, East</option>
         </select>
-        <p>For CSV rows without a header, select their coordinate order before loading. In an X,Y header, X is easting and Y is northing.</p>
+        <p>For CSV rows without a header, select their coordinate order before loading.</p>
+        <label for="csvXYConvention">CSV X/Y convention</label>
+        <select id="csvXYConvention">
+            <option value="EN">X = East, Y = North (default)</option>
+            <option value="NE">X = North, Y = East (PREGEO)</option>
+        </select>
+        <p>Choose the convention declared by your source for X/Y headers. Explicit Easting/Northing headers and LandXML keep their declared axes.</p>
         <p>CSV example<br>
             <code>
                 Name,Easting,Northing,Z,h <br>
