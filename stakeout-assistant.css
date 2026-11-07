@@ -123,3 +123,164 @@ select, input[type="number"] {
     background-color: #666;
     cursor: not-allowed;
 }
+
+.point-import {
+    --import-border: #d6dadc;
+    --import-muted: #535b64;
+    color: #25282c;
+}
+.point-import [hidden] {
+    display: none;
+}
+.point-import h2,
+.point-import h3,
+.point-import p {
+    margin: 0;
+}
+.import-heading,
+.import-file,
+.import-footer {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.import-heading {
+    margin-bottom: 20px;
+}
+.import-heading p,
+.import-drop p,
+.import-file span,
+.import-csv p,
+.import-format-note,
+.import-footer span {
+    color: var(--import-muted);
+    font-size: 0.875rem;
+}
+.import-step {
+    flex: 0 0 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: #28713a;
+    background: #e8f5e9;
+}
+.import-drop {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    padding: 24px 12px;
+    text-align: center;
+    border: 1px dashed #8d959d;
+    border-radius: 6px;
+    background: white;
+}
+.import-drop.is-dragging {
+    border-color: #28713a;
+    background: #e8f5e9;
+}
+.import-drop svg {
+    margin-bottom: 4px;
+    color: var(--import-muted);
+}
+.point-import button {
+    padding: 9px 14px;
+    min-height: 44px;
+    border: 1px solid var(--import-border);
+    border-radius: 4px;
+    background: white;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+.import-drop button {
+    margin-top: 8px;
+}
+.import-file,
+.import-footer {
+    justify-content: space-between;
+}
+.import-file {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--import-border);
+}
+.import-file strong,
+.import-file span {
+    display: block;
+    overflow-wrap: anywhere;
+}
+.import-file div {
+    min-width: 0;
+}
+.point-import .import-csv,
+.point-import .import-format-note {
+    margin-top: 16px;
+}
+.import-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: 10px 0;
+}
+.import-fields label,
+.import-manual label {
+    display: grid;
+    gap: 6px;
+    color: var(--import-muted);
+    font-size: 0.875rem;
+}
+.point-import select,
+.point-import textarea {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 8px;
+    border: 1px solid #8d959d;
+    border-radius: 4px;
+    background: white;
+    color: #25282c;
+    font: 1rem Arial, sans-serif;
+}
+.import-manual {
+    margin: 16px 0;
+}
+.import-manual summary {
+    padding: 10px 0;
+    cursor: pointer;
+}
+.import-manual textarea {
+    margin-top: 6px;
+    resize: vertical;
+}
+.import-footer {
+    flex-wrap: wrap;
+    padding-top: 14px;
+    border-top: 1px solid var(--import-border);
+}
+.point-import .import-load {
+    border-color: #3440c9;
+    background: #3440c9;
+    color: white;
+}
+.import-load span {
+    color: inherit;
+}
+.point-import .import-load:disabled {
+    border-color: #d6dadc;
+    background: #d6dadc;
+    color: #535b64;
+    cursor: not-allowed;
+}
+.import-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    clip-path: inset(50%);
+    overflow: hidden;
+    white-space: nowrap;
+}
+@media (max-width: 560px) {
+    .import-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

@@ -1,14 +1,13 @@
-import { createProject, importSurveyProject, defaultPointHeight, appendStakeout, removeFieldbookEntry, validateConfigurationNumber } from './src/model.mjs';
+import { createProject, importSurveyProject, surveyFormat, defaultPointHeight, appendStakeout, removeFieldbookEntry, validateConfigurationNumber } from './src/model.mjs';
 import { kilometresToMetres, radiansToGon } from './src/core/units.mjs';
 import { fieldbookToCsv, CsvValidationError } from './src/io/csv.mjs';
 
-// Keep the existing page, labels, controls and stylesheet; adapt the new model to its DOM.
 const element = id => document.getElementById(id);
 const fixed = (value, digits = 3) => value.toFixed(digits);
 let project = createProject();
 let readSequence = 0;
 let pendingFileRead = null;
-let inputFileName = 'Manual points.csv';
+let inputFileName = '';
 
 function textCell(row, value) {
     const cell = row.insertCell();
@@ -33,10 +32,25 @@ function reportError(error, prefix = '') {
         : error.message;
     showFileWarning(prefix + detail);
 }
-function requirePointLoad(message) {
+function invalidatePoints() {
     element('calculatePolar').disabled = true;
     element('polarResult').replaceChildren();
+}
+function requirePointLoad(message) {
+    invalidatePoints();
     showFileWarning(message);
+}
+function renderImportInput(status) {
+    const text = element('pointInput').value;
+    const hasText = Boolean(text.trim());
+    const format = hasText ? surveyFormat(text, inputFileName) : '';
+    element('selectedFile').hidden = !inputFileName;
+    element('selectedFileName').textContent = inputFileName;
+    element('selectedFileFormat').textContent = format === 'landxml' ? 'LandXML' : format === 'csv' ? 'CSV' : '';
+    element('csvSettings').hidden = format !== 'csv';
+    element('landxmlNote').hidden = format !== 'landxml';
+    element('loadPoints').disabled = !hasText;
+    element('importStatus').textContent = status;
 }
 function renderPoints() {
     const body = element('pointsTable').tBodies[0];
@@ -115,7 +129,7 @@ function renderFieldbook() {
 }
 function loadInput(text = element('pointInput').value) {
     element('calculatePolar').disabled = true;
-    project = importSurveyProject(project, text, inputFileName, {
+    project = importSurveyProject(project, text, inputFileName || 'Manual points', {
         csvAxisOrder: element('csvAxisOrder').value,
         csvXYConvention: element('csvXYConvention').value
     });
@@ -137,6 +151,8 @@ function loadInput(text = element('pointInput').value) {
     if (project.fieldbook.length) notices.push('Rows marked * retain coordinates and heights from a previous source revision.');
     if (notices.length) showFileWarning(notices.join('\n')); else clearFileWarning();
     element('calculatePolar').disabled = project.sourcePoints.length === 0;
+    const count = project.sourcePoints.length;
+    renderImportInput(`${count} ${count === 1 ? 'point' : 'points'} loaded`);
 }
 function appendLine(parent, text = '', strong = false) {
     const node = document.createElement(strong ? 'strong' : 'span');
@@ -205,59 +221,107 @@ function calculate() {
     }
 }
 element('loadPoints').addEventListener('click', async () => {
-    // File.text() is asynchronous. If Load Points is clicked during an upload,
-    // let that import finish instead of cancelling it and parsing an empty textarea.
-    if (pendingFileRead) {
-        await pendingFileRead;
-        return;
+    const sequence = readSequence;
+    if (pendingFileRead) await pendingFileRead;
+    if (sequence !== readSequence || !element('pointInput').value.trim()) return;
+    try {
+        loadInput();
+    } catch (error) {
+        renderImportInput('Points not loaded');
+        reportError(error, 'Import cancelled; the loaded points and fieldbook are unchanged.\n');
     }
-    readSequence++;
-    try { loadInput(); }
-    catch (error) { reportError(error, 'Import cancelled; the loaded points and fieldbook are unchanged.\n'); }
 });
 element('pointInput').addEventListener('input', () => {
     readSequence++;
     // Editing the textarea takes precedence over an in-flight file selection.
     pendingFileRead = null;
-    inputFileName = 'Manual points.csv';
+    inputFileName = '';
     element('fileInput').value = '';
-    element('selectedFileName').textContent = 'Manual input';
-    requirePointLoad('Point data changed. Load the points before calculating.');
+    invalidatePoints();
+    clearFileWarning();
+    renderImportInput(element('pointInput').value.trim() ? 'Pasted data ready to load' : 'No file selected');
 });
-element('csvAxisOrder').addEventListener('change', () => {
-    if (pendingFileRead || (!element('calculatePolar').disabled && project.sourceFiles[0]?.format === 'landxml')) return;
-    requirePointLoad('CSV coordinate order changed. Load the points before calculating.');
-});
-element('csvXYConvention').addEventListener('change', () => {
-    if (pendingFileRead || (!element('calculatePolar').disabled && project.sourceFiles[0]?.format === 'landxml')) return;
-    requirePointLoad('CSV X/Y convention changed. Load the points before calculating.');
-});
-element('chooseFile').addEventListener('click', () => element('fileInput').click());
-element('fileInput').addEventListener('change', event => {
-    const file = event.target.files[0];
-    if (!file) return;
+for (const [id, label] of [['csvAxisOrder', 'coordinate order'], ['csvXYConvention', 'X/Y convention']]) {
+    element(id).addEventListener('change', () => {
+        if (pendingFileRead || surveyFormat(element('pointInput').value, inputFileName) !== 'csv') return;
+        if (element('calculatePolar').disabled) {
+            clearFileWarning();
+        } else {
+            requirePointLoad(`CSV ${label} changed. Load the points before calculating.`);
+            renderImportInput('Ready to reload');
+        }
+    });
+}
+function selectFile(files) {
+    if (!files.length) return;
+    if (files.length !== 1) {
+        showFileWarning('Select one survey file at a time.');
+        return;
+    }
+    const file = files[0];
+    if (!/\.(?:csv|txt|xml|landxml)$/i.test(file.name)) {
+        showFileWarning('Choose a CSV, TXT or LandXML file.');
+        return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+        showFileWarning('Maximum input size: 10 MB.');
+        return;
+    }
+
     const sequence = ++readSequence;
-    requirePointLoad(`Reading ${file.name}…`);
-    const input = event.target;
+    inputFileName = file.name;
+    element('pointInput').value = '';
+    element('manualInput').open = false;
+    invalidatePoints();
+    clearFileWarning();
+    renderImportInput('Reading file…');
     const pending = (async () => {
-        // Yield once so `pending` is assigned before any synchronous validation path reaches `finally`.
         await Promise.resolve();
         try {
-            if (file.size > 10 * 1024 * 1024) throw new RangeError('Maximum input size: 10 MB.');
             const text = await file.text();
             if (sequence !== readSequence) return;
-            inputFileName = file.name;
-            element('selectedFileName').textContent = file.name;
+            if (!text.trim()) throw new Error('The selected file is empty.');
             element('pointInput').value = text;
-            loadInput(text);
+            renderImportInput('File ready to load');
         } catch (error) {
-            if (sequence === readSequence) reportError(error, 'Import cancelled; the loaded points and fieldbook are unchanged.\n');
+            if (sequence !== readSequence) return;
+            renderImportInput('File could not be read');
+            reportError(error);
         } finally {
             if (pendingFileRead === pending) pendingFileRead = null;
-            if (sequence === readSequence) input.value = '';
         }
     })();
     pendingFileRead = pending;
+}
+element('chooseFile').addEventListener('click', () => element('fileInput').click());
+element('fileInput').addEventListener('change', event => {
+    selectFile(event.target.files);
+    event.target.value = '';
+});
+element('removeFile').addEventListener('click', () => {
+    element('pointInput').value = '';
+    readSequence++;
+    pendingFileRead = null;
+    inputFileName = '';
+    invalidatePoints();
+    clearFileWarning();
+    renderImportInput('No file selected');
+    element('chooseFile').focus();
+});
+const fileDrop = element('fileDrop');
+fileDrop.addEventListener('dragover', event => {
+    if (!event.dataTransfer.types.includes('Files')) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+    fileDrop.classList.add('is-dragging');
+});
+fileDrop.addEventListener('dragleave', event => {
+    if (!fileDrop.contains(event.relatedTarget)) fileDrop.classList.remove('is-dragging');
+});
+fileDrop.addEventListener('drop', event => {
+    event.preventDefault();
+    fileDrop.classList.remove('is-dragging');
+    selectFile(event.dataTransfer.files);
 });
 for (const id of ['stationPoint', 'orientPoint', 'targetPoint']) {
     element(id).addEventListener('change', () => element('polarResult').replaceChildren());

@@ -24,37 +24,63 @@
 
     <img src="software_flowchart_v.2.svg" alt="Stakeout Assistant" style="width: 100%; max-width: 600px; margin: 20px auto; display: block; background-color: #323232;">
 
-    <div class="container">
-        <h2>Load Points</h2>
-        <p>Paste CSV points or LandXML 1.1, or choose a file. For CSV, start at the header or first point.</p>
-        <label for="csvAxisOrder">CSV coordinate order</label>
-        <select id="csvAxisOrder">
-            <option value="header">Use the file header</option>
-            <option value="EN">East, North</option>
-            <option value="NE">North, East</option>
-        </select>
-        <p>For CSV rows without a header, select their coordinate order before loading.</p>
-        <label for="csvXYConvention">CSV X/Y convention</label>
-        <select id="csvXYConvention">
-            <option value="EN">X = East, Y = North (default)</option>
-            <option value="NE">X = North, Y = East (PREGEO)</option>
-        </select>
-        <p>Choose the convention declared by your source for X/Y headers. Explicit Easting/Northing headers and LandXML keep their declared axes.</p>
-        <p>CSV example<br>
-            <code>
-                Name,Easting,Northing,Z,h <br>
-                100,58015.6241,-28942.0209,338.4000,1.35 <br>
-                101,58122.6924,-29031.5002,338.6500,5.00 <br>
-            </code></p>
-        <textarea id="pointInput" rows="5" style="width: 100%"></textarea>
-        <br><br>
-        <input type="file" id="fileInput" accept=".csv,.txt,.xml,.landxml" hidden>
-        <button type="button" id="chooseFile" aria-controls="fileInput">Choose File</button>
-        <span id="selectedFileName" aria-live="polite">No file selected</span>
+    <section class="container point-import" aria-labelledby="loadPointsHeading">
+        <div class="import-heading">
+            <span class="import-step" aria-hidden="true">1</span>
+            <div>
+                <h2 id="loadPointsHeading">Load Points</h2>
+                <p>Import your survey from CSV or LandXML 1.1.</p>
+            </div>
+        </div>
+
+        <div class="import-drop" id="fileDrop">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 15V3m-4 4 4-4 4 4M4 15v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/>
+            </svg>
+            <h3>Drag your survey file here</h3>
+            <p>CSV, TXT or LandXML · up to 10 MB</p>
+            <input type="file" id="fileInput" accept=".csv,.txt,.xml,.landxml" hidden>
+            <button type="button" id="chooseFile">Choose File</button>
+        </div>
+
+        <div class="import-file" id="selectedFile" hidden>
+            <div><strong id="selectedFileName"></strong><span id="selectedFileFormat"></span></div>
+            <button type="button" id="removeFile">Remove<span class="import-visually-hidden"> selected file</span></button>
+        </div>
+
+        <div class="import-csv" id="csvSettings" hidden>
+            <h3>CSV settings</h3>
+            <div class="import-fields">
+                <label>Coordinate order
+                    <select id="csvAxisOrder">
+                        <option value="header">Use the file header</option>
+                        <option value="EN">East, North</option>
+                        <option value="NE">North, East</option>
+                    </select>
+                </label>
+                <label>X/Y convention
+                    <select id="csvXYConvention">
+                        <option value="EN">X = East, Y = North</option>
+                        <option value="NE">X = North, Y = East (PREGEO)</option>
+                    </select>
+                </label>
+            </div>
+            <p>For a CSV without a header, select East, North or North, East.</p>
+        </div>
+        <p class="import-format-note" id="landxmlNote" hidden>LandXML preserves the coordinate axes declared in the file.</p>
+
+        <details class="import-manual" id="manualInput">
+            <summary>Paste point data instead</summary>
+            <label for="pointInput">CSV or LandXML</label>
+            <textarea id="pointInput" rows="4" placeholder="Name,Easting,Northing,Z,h"></textarea>
+        </details>
+
+        <div class="import-footer">
+            <span id="importStatus" role="status">No file selected</span>
+            <button type="button" class="import-load" id="loadPoints" disabled>Load Points <span aria-hidden="true">→</span></button>
+        </div>
         <div id="fileWarning" class="warning hidden" role="status" aria-live="polite"></div>
-        <br><br>
-        <button id="loadPoints">Load Points</button>
-    </div>
+    </section>
 
     <div class="container">
         <h2>Points List</h2>

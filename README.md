@@ -5,7 +5,7 @@ Stakeout Assistant prepares a fieldbook for total-station stakeout from CSV coor
 ## How to use it
 
 1. Download the [standalone HTML file](dist/stakeout-assistant.html) and open it in your browser. It works offline.
-2. Select a CSV or LandXML file with **Choose File**, or paste its contents and click **Load Points**. For CSV rows without a header, first select **East, North** or **North, East**. To try the tool, use the [sample CSV](tests/fixtures/example.csv).
+2. Drop a CSV or LandXML file into the import area, select one with **Choose File**, or open **Paste point data instead**. For CSV rows without a header, select **East, North** or **North, East** under **CSV settings**. Then click **Load Points**. To try the tool, use the [sample CSV](tests/fixtures/example.csv).
 3. Select the station, orientation and target points. With the sample, use `ST1` as the station, `OR1` as the orientation and `P1` as the target.
 4. Click **Calculate and add row to Fieldbook**. Repeat for each target, then click **Download Field-book CSV** before closing or refreshing the page.
 

@@ -39,10 +39,13 @@ export function reduceSurveyProject(project, options = {}) {
     const surveyReduction = reduceSurvey(project, options);
     return { ...project, calculatedPoints: surveyReduction.calculatedPoints, surveyReduction };
 }
-export function importSurveyProject(project, text, fileName = 'Manual points', options = {}) {
+export function surveyFormat(text, fileName = '') {
     const xmlCandidate = typeof text === 'string'
         && text.replace(/^(?:[\s\u0000-\u0020\uFEFF]|Ôªø|ï»¿|\.[ \t]*(?:\r?\n|$))+/, '').startsWith('<');
-    if (xmlCandidate || /\.(?:xml|landxml)$/i.test(fileName)) {
+    return xmlCandidate || /\.(?:xml|landxml)$/i.test(fileName) ? 'landxml' : 'csv';
+}
+export function importSurveyProject(project, text, fileName = 'Manual points', options = {}) {
+    if (surveyFormat(text, fileName) === 'landxml') {
         return importLandXMLProject(project, text, fileName, options);
     }
     return importCsvProject(project, text, fileName, options);

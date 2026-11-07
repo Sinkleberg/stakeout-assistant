@@ -12,7 +12,7 @@ function openFieldbook() {
     function addBrowserMethods(node) {
         const handlers = new Map();
         node.addEventListener = (name, handler) => handlers.set(name, handler);
-        node.fire = name => handlers.get(name)({ target: node });
+        node.fire = (name, event = {}) => handlers.get(name)({ target: node, ...event });
         node.append = (...children) => children.forEach(child => node.appendChild(child));
         node.dataset = {};
         node.style = {};
@@ -42,7 +42,7 @@ function openFieldbook() {
             };
         }
     }
-    vm.runInNewContext(document.getElementsByTagName('script')[0].textContent, { document, Option: class {} });
+    vm.runInNewContext(document.getElementsByTagName('script')[0].textContent, { document, DOMParser, Option: class {} });
     return control;
 }
 
@@ -168,4 +168,39 @@ test('An uploaded X/Y CSV uses the selected PREGEO convention', async () => {
     const cells = control('Field-book-Table').tBodies[0].getElementsByTagName('td');
     assert.equal(cells[3].textContent, '100.0000');
     assert.equal(cells[5].textContent, '10.000');
+});
+
+test('Selecting a headerless CSV exposes its settings before importing any points', async () => {
+    const control = openFieldbook();
+    const file = control('fileInput');
+    const text = 'S,0,0,2\nR,10,0,2\nT,0,20,2';
+    file.files = [{ name: 'survey.csv', size: text.length, text: async () => text }];
+    file.fire('change');
+    await new Promise(resolve => setImmediate(resolve));
+
+    assert.equal(control('selectedFileName').textContent, 'survey.csv');
+    assert.equal(control('csvSettings').hidden, false);
+    assert.equal(control('landxmlNote').hidden, true);
+    assert.equal(control('calculatePolar').disabled, true);
+    assert.equal(control('pointsTable').tBodies[0].getElementsByTagName('tr').length, 0);
+
+    control('csvAxisOrder').value = 'NE';
+    await control('loadPoints').fire('click');
+    assert.equal(control('calculatePolar').disabled, false);
+    assert.equal(control('importStatus').textContent, '3 points loaded');
+});
+
+test('Dropping LandXML in a TXT file uses its content to hide CSV settings', async () => {
+    const control = openFieldbook();
+    const text = fs.readFileSync(new URL('./fixtures/leica-minimal.land.xml', import.meta.url), 'utf8');
+    const files = [{ name: 'leica.txt', size: text.length, text: async () => text }];
+    let prevented = false;
+    control('fileDrop').fire('drop', { dataTransfer: { files }, preventDefault: () => { prevented = true; } });
+    await control('loadPoints').fire('click');
+    assert.equal(prevented, true);
+    assert.equal(control('selectedFileName').textContent, 'leica.txt');
+    assert.equal(control('selectedFileFormat').textContent, 'LandXML');
+    assert.equal(control('csvSettings').hidden, true);
+    assert.equal(control('landxmlNote').hidden, false);
+    assert.equal(control('calculatePolar').disabled, false);
 });
