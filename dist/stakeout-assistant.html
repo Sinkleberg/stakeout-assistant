@@ -290,6 +290,96 @@ select, input[type="number"] {
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+.import-mode {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+.import-mode label {
+    font-weight: bold;
+}
+.import-mode select {
+    width: fit-content;
+    min-width: 10rem;
+}
+.import-mode p,
+.survey-plan p {
+    color: #535b64;
+    font-size: 0.875rem;
+}
+.survey-plan [hidden] {
+    display: none;
+}
+.survey-plan-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+.survey-plan-controls button {
+    padding: 8px 12px;
+    min-height: 40px;
+    border: 1px solid #8d959d;
+    border-radius: 4px;
+    background: white;
+    color: #25282c;
+    font: inherit;
+    cursor: pointer;
+}
+#surveyPlan {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    background: white;
+    border: 1px solid #d6dadc;
+    border-radius: 6px;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+#surveyPlan[hidden] {
+    display: none;
+}
+#surveyPlan:active {
+    cursor: grabbing;
+}
+#surveyPlan text {
+    fill: #25282c;
+    font: 15px Arial, sans-serif;
+    paint-order: stroke;
+    stroke: white;
+    stroke-width: 2.5px;
+    stroke-linejoin: round;
+}
+.survey-plan-axes path {
+    fill: none;
+    stroke: #535b64;
+    stroke-width: 1.5px;
+}
+.survey-plan-point circle {
+    fill: #3440c9;
+}
+.survey-plan-station rect {
+    fill: #28713a;
+}
+
+@media (max-width: 560px) {
+    #surveyPlan text {
+        font-size: 29px;
+    }
+    .survey-plan-point circle,
+    .survey-plan-station rect {
+        stroke: currentColor;
+        stroke-width: 2px;
+    }
+    .survey-plan-point circle {
+        color: #3440c9;
+    }
+    .survey-plan-station rect {
+        color: #28713a;
+    }
+}
 </style>
     <meta property="og:title" content="Stakeout Survey assistant: Polar Coordinate Converter">
     <meta property="og:description" content="This tool helps you convert survey coordinates to polar coordinates for stakeout.">
@@ -319,13 +409,22 @@ select, input[type="number"] {
             </div>
         </div>
 
+        <div class="import-mode">
+            <label for="importMode">Import format</label>
+            <select id="importMode" aria-describedby="importFormatInstructions">
+                <option value="csv">CSV</option>
+                <option value="landxml">LandXML 1.1</option>
+            </select>
+            <p id="importFormatInstructions">Use Name,X,Y,Z,h or named Easting and Northing columns. Height h is optional.</p>
+        </div>
+
         <div class="import-drop" id="fileDrop">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M12 15V3m-4 4 4-4 4 4M4 15v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/>
             </svg>
             <h3>Drag your survey file here</h3>
-            <p>CSV, TXT or LandXML · up to 10 MB</p>
-            <input type="file" id="fileInput" accept=".csv,.txt,.xml,.landxml" hidden>
+            <p id="importExtensions">CSV or TXT · up to 10 MB</p>
+            <input type="file" id="fileInput" accept=".csv,.txt" hidden>
             <button type="button" id="chooseFile">Choose File</button>
         </div>
 
@@ -334,7 +433,7 @@ select, input[type="number"] {
             <button type="button" id="removeFile">Remove<span class="import-visually-hidden"> selected file</span></button>
         </div>
 
-        <div class="import-csv" id="csvSettings" hidden>
+        <div class="import-csv" id="csvSettings">
             <h3>CSV settings</h3>
             <div class="import-fields">
                 <label>Coordinate order
@@ -353,11 +452,10 @@ select, input[type="number"] {
             </div>
             <p>For a CSV without a header, select East, North or North, East.</p>
         </div>
-        <p class="import-format-note" id="landxmlNote" hidden>LandXML preserves the coordinate axes declared in the file.</p>
 
         <details class="import-manual" id="manualInput">
             <summary>Paste point data instead</summary>
-            <label for="pointInput">CSV or LandXML</label>
+            <label for="pointInput" id="pointInputLabel">CSV data</label>
             <textarea id="pointInput" rows="4" placeholder="Name,Easting,Northing,Z,h"></textarea>
         </details>
 
@@ -383,6 +481,26 @@ select, input[type="number"] {
             <tbody></tbody>
         </table>
     </div>
+
+    <section class="container survey-plan" aria-labelledby="surveyPlanHeading">
+        <h2 id="surveyPlanHeading">Survey plan</h2>
+        <p id="surveyPlanStatus" role="status">Load points to preview their positions.</p>
+        <div id="surveyPlanControls" class="survey-plan-controls" hidden>
+            <button type="button" id="planZoomIn">Zoom in</button>
+            <button type="button" id="planZoomOut">Zoom out</button>
+            <button type="button" id="planFit">Fit to survey</button>
+        </div>
+        <svg id="surveyPlan" viewBox="0 0 720 360" role="img" tabindex="0"
+            aria-label="Survey plan with east to the right and north up" aria-describedby="surveyPlanHint" hidden>
+            <g class="survey-plan-axes" aria-hidden="true">
+                <path d="M30 328 H68 M61 322 L68 328 L61 334 M30 328 V290 M24 297 L30 290 L36 297"/>
+                <text x="76" y="333">E</text>
+                <text x="25" y="282">N</text>
+            </g>
+            <g id="surveyPlanMarks"></g>
+        </svg>
+        <p id="surveyPlanHint" hidden>Drag or use the arrow keys to pan. Points use the same scale east and north.</p>
+    </section>
 
     <div class="container hidden" id="calculatedSurveySection">
         <h2>Reduced Survey Observations</h2>
@@ -1353,10 +1471,19 @@ function surveyFormat(text, fileName = '') {
     return xmlCandidate || /\.(?:xml|landxml)$/i.test(fileName) ? 'landxml' : 'csv';
 }
 function importSurveyProject(project, text, fileName = 'Manual points', options = {}) {
-    if (surveyFormat(text, fileName) === 'landxml') {
-        return importLandXMLProject(project, text, fileName, options);
+    const { format, ...parserOptions } = options;
+    if (format !== undefined && format !== 'csv' && format !== 'landxml') {
+        throw new RangeError('Choose CSV or LandXML 1.1 as the import format.');
     }
-    return importCsvProject(project, text, fileName, options);
+    const detected = surveyFormat(text, format === undefined ? fileName : '');
+    if (format !== undefined && detected !== format) {
+        throw new Error(format === 'csv'
+            ? 'The input looks like XML. Select LandXML 1.1 to import it.'
+            : 'The input is not XML. Select CSV for delimited point data.');
+    }
+    return detected === 'landxml'
+        ? importLandXMLProject(project, text, fileName, parserOptions)
+        : importCsvProject(project, text, fileName, parserOptions);
 }
 function pointById(project, id) {
     const point = project.sourcePoints.find(point => point.id === id);
@@ -1405,10 +1532,140 @@ function validateConfigurationNumber(raw, label, { positive = false } = {}) {
 
 return { createProject, importCsvProject, importLandXMLProject, reduceSurveyProject, surveyFormat, importSurveyProject, pointById, defaultPointHeight, prepareStakeout, appendStakeout, removeFieldbookEntry, validateConfigurationNumber };
 })();
+__modules["src/plan-view.mjs"] = (() => {
+
+const SVG = 'http://www.w3.org/2000/svg';
+const WIDTH = 720;
+const HEIGHT = 360;
+const PADDING = 48;
+
+function fitPlan(points) {
+    if (!points.length) return null;
+    let west = Infinity, east = -Infinity, south = Infinity, north = -Infinity;
+    for (const { e, n } of points) {
+        west = Math.min(west, e);
+        east = Math.max(east, e);
+        south = Math.min(south, n);
+        north = Math.max(north, n);
+    }
+    const halfEast = east / 2 - west / 2;
+    const halfNorth = north / 2 - south / 2;
+    return {
+        east: west / 2 + east / 2,
+        north: south / 2 + north / 2,
+        // A zero span must not set the scale. Allow a finite scale for tiny distances.
+        scale: halfEast || halfNorth
+            ? Math.min(halfEast ? (WIDTH / 2 - PADDING) / halfEast : Infinity,
+                halfNorth ? (HEIGHT / 2 - PADDING) / halfNorth : Infinity, 1e12)
+            : 1
+    };
+}
+
+function planPosition(point, frame) {
+    return {
+        x: WIDTH / 2 + (point.e - frame.east) * frame.scale,
+        y: HEIGHT / 2 - (point.n - frame.north) * frame.scale
+    };
+}
+
+function createSurveyPlan(svg, layer) {
+    const axes = { ArrowLeft: [30, 0], ArrowRight: [-30, 0], ArrowUp: [0, 30], ArrowDown: [0, -30] };
+    let markers = [];
+    let zoom = 1, x = 0, y = 0;
+    let drag = null;
+
+    function create(tag, attrs) {
+        const node = svg.ownerDocument.createElementNS(SVG, tag);
+        for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+        return node;
+    }
+    function draw() {
+        for (const marker of markers) {
+            const px = WIDTH / 2 + (marker.x - WIDTH / 2) * zoom + x;
+            const py = HEIGHT / 2 + (marker.y - HEIGHT / 2) * zoom + y;
+            const labelOnLeft = px > WIDTH * 0.65;
+            marker.label.setAttribute('x', labelOnLeft ? -9 : 9);
+            marker.label.setAttribute('text-anchor', labelOnLeft ? 'end' : 'start');
+            marker.group.setAttribute('transform', `translate(${px} ${py})`);
+        }
+    }
+    function fit() {
+        zoom = 1;
+        x = y = 0;
+        drag = null;
+        draw();
+    }
+    function pan(dx, dy) {
+        x += dx;
+        y += dy;
+        draw();
+    }
+    function setPoints(points, stations = new Set()) {
+        const frame = fitPlan(points);
+        const coincident = new Map();
+        const fragment = svg.ownerDocument.createDocumentFragment();
+        markers = points.map(point => {
+            const station = stations.has(point.id) || /^(?:station|instrument(?: point)?)$/i.test(point.role ?? '');
+            const group = create('g', { class: station ? 'survey-plan-station' : 'survey-plan-point' });
+            const title = create('title', {});
+            title.textContent = station ? `Station ${point.name}` : point.name;
+            group.appendChild(title);
+            group.appendChild(station
+                ? create('rect', { x: -4, y: -4, width: 8, height: 8 })
+                : create('circle', { r: 3.5 }));
+            const position = planPosition(point, frame);
+            const key = `${point.e},${point.n}`;
+            const stack = coincident.get(key) ?? 0;
+            coincident.set(key, stack + 1);
+            const label = create('text', { y: -7 + stack * 30 });
+            label.textContent = point.name;
+            group.appendChild(label);
+            fragment.appendChild(group);
+            return { ...position, group, label };
+        });
+        layer.replaceChildren();
+        layer.appendChild(fragment);
+        fit();
+    }
+    svg.addEventListener('pointerdown', event => {
+        if (!markers.length || event.button !== 0 || drag) return;
+        const size = svg.getBoundingClientRect();
+        const pixelsPerUnit = Math.min(size.width / WIDTH, size.height / HEIGHT);
+        if (!(pixelsPerUnit > 0)) return;
+        svg.setPointerCapture(event.pointerId);
+        drag = { id: event.pointerId, x: event.clientX, y: event.clientY, pixelsPerUnit };
+    });
+    svg.addEventListener('pointermove', event => {
+        if (drag?.id !== event.pointerId) return;
+        pan((event.clientX - drag.x) / drag.pixelsPerUnit, (event.clientY - drag.y) / drag.pixelsPerUnit);
+        drag.x = event.clientX;
+        drag.y = event.clientY;
+    });
+    svg.addEventListener('lostpointercapture', event => {
+        if (drag?.id === event.pointerId) drag = null;
+    });
+    svg.addEventListener('keydown', event => {
+        if (!markers.length || !Object.hasOwn(axes, event.key)) return;
+        event.preventDefault();
+        pan(...axes[event.key]);
+    });
+    return { setPoints, fit, zoom(factor) {
+        const next = Math.min(64, Math.max(1 / 8, zoom * factor));
+        x *= next / zoom;
+        y *= next / zoom;
+        zoom = next;
+        draw();
+    } };
+}
+
+return { fitPlan, planPosition, createSurveyPlan };
+})();
 __modules["stakeout-assistant.js"] = (() => {
-const { createProject, importSurveyProject, surveyFormat, defaultPointHeight, appendStakeout, removeFieldbookEntry, validateConfigurationNumber } = __modules["src/model.mjs"];
+const { createProject, importSurveyProject, defaultPointHeight, appendStakeout, removeFieldbookEntry, validateConfigurationNumber } = __modules["src/model.mjs"];
 const { kilometresToMetres, radiansToGon } = __modules["src/core/units.mjs"];
 const { fieldbookToCsv, CsvValidationError } = __modules["src/io/csv.mjs"];
+const { createSurveyPlan } = __modules["src/plan-view.mjs"];
+
 
 
 
@@ -1419,6 +1676,24 @@ let project = createProject();
 let readSequence = 0;
 let pendingFileRead = null;
 let inputFileName = '';
+const importModes = {
+    csv: {
+        label: 'CSV',
+        instructions: 'Use Name,X,Y,Z,h or named Easting and Northing columns. Height h is optional.',
+        extensions: 'CSV or TXT',
+        accept: '.csv,.txt',
+        placeholder: 'Name,Easting,Northing,Z,h'
+    },
+    landxml: {
+        label: 'LandXML 1.1',
+        instructions: 'Use LandXML 1.1. Exported coordinates keep the axes declared in the file.',
+        extensions: 'XML, LandXML or TXT',
+        accept: '.xml,.landxml,.txt',
+        placeholder: '<LandXML version="1.1" …>'
+    }
+};
+const currentMode = () => element('importMode').value;
+const plan = createSurveyPlan(element('surveyPlan'), element('surveyPlanMarks'));
 
 function textCell(row, value) {
     const cell = row.insertCell();
@@ -1452,16 +1727,32 @@ function requirePointLoad(message) {
     showFileWarning(message);
 }
 function renderImportInput(status) {
-    const text = element('pointInput').value;
-    const hasText = Boolean(text.trim());
-    const format = hasText ? surveyFormat(text, inputFileName) : '';
+    const mode = importModes[currentMode()];
+    const input = element('pointInput');
     element('selectedFile').hidden = !inputFileName;
     element('selectedFileName').textContent = inputFileName;
-    element('selectedFileFormat').textContent = format === 'landxml' ? 'LandXML' : format === 'csv' ? 'CSV' : '';
-    element('csvSettings').hidden = format !== 'csv';
-    element('landxmlNote').hidden = format !== 'landxml';
-    element('loadPoints').disabled = !hasText;
+    element('selectedFileFormat').textContent = mode.label;
+    element('csvSettings').hidden = currentMode() !== 'csv';
+    element('importFormatInstructions').textContent = mode.instructions;
+    element('importExtensions').textContent = mode.extensions + ' · up to 10 MB';
+    element('fileInput').setAttribute('accept', mode.accept);
+    element('pointInputLabel').textContent = mode.label + ' data';
+    input.setAttribute('placeholder', mode.placeholder);
+    element('loadPoints').disabled = !input.value.trim();
     element('importStatus').textContent = status;
+}
+function renderPlan() {
+    const points = project.sourcePoints;
+    const stations = new Set(project.setups.filter(setup => setup.kind === 'survey').map(setup => setup.pointId));
+    plan.setPoints(points, stations);
+    for (const id of ['surveyPlan', 'surveyPlanControls', 'surveyPlanHint']) {
+        if (points.length) element(id).removeAttribute('hidden');
+        else element(id).setAttribute('hidden', '');
+    }
+    const count = points.length;
+    element('surveyPlanStatus').textContent = count
+        ? `${count} coordinated ${count === 1 ? 'point' : 'points'} from ${project.sourceFiles[0].name}.`
+        : 'The plan requires coordinated points. Raw observations are retained with this survey.';
 }
 function renderPoints() {
     const body = element('pointsTable').tBodies[0];
@@ -1541,10 +1832,12 @@ function renderFieldbook() {
 function loadInput(text = element('pointInput').value) {
     element('calculatePolar').disabled = true;
     project = importSurveyProject(project, text, inputFileName || 'Manual points', {
+        format: currentMode(),
         csvAxisOrder: element('csvAxisOrder').value,
         csvXYConvention: element('csvXYConvention').value
     });
     renderPoints();
+    renderPlan();
     renderFieldbook();
     renderSurveyReduction();
     element('polarResult').replaceChildren();
@@ -1642,6 +1935,20 @@ element('loadPoints').addEventListener('click', async () => {
         reportError(error, 'Import cancelled; the loaded points and fieldbook are unchanged.\n');
     }
 });
+element('importMode').addEventListener('change', () => {
+    readSequence++;
+    if (pendingFileRead) {
+        pendingFileRead = null;
+        inputFileName = '';
+    }
+    clearFileWarning();
+    renderImportInput(element('pointInput').value.trim() ? 'Data ready to load in the selected format' : 'No file selected');
+});
+element('planZoomIn').addEventListener('click', () => plan.zoom(1.25));
+element('planZoomOut').addEventListener('click', () => plan.zoom(0.8));
+element('planFit').addEventListener('click', () => plan.fit());
+renderImportInput('No file selected');
+
 element('pointInput').addEventListener('input', () => {
     readSequence++;
     // Editing the textarea takes precedence over an in-flight file selection.
@@ -1654,7 +1961,7 @@ element('pointInput').addEventListener('input', () => {
 });
 for (const [id, label] of [['csvAxisOrder', 'coordinate order'], ['csvXYConvention', 'X/Y convention']]) {
     element(id).addEventListener('change', () => {
-        if (pendingFileRead || surveyFormat(element('pointInput').value, inputFileName) !== 'csv') return;
+        if (pendingFileRead || currentMode() !== 'csv' || !element('pointInput').value.trim()) return;
         if (element('calculatePolar').disabled) {
             clearFileWarning();
         } else {
@@ -1670,8 +1977,9 @@ function selectFile(files) {
         return;
     }
     const file = files[0];
-    if (!/\.(?:csv|txt|xml|landxml)$/i.test(file.name)) {
-        showFileWarning('Choose a CSV, TXT or LandXML file.');
+    const mode = importModes[currentMode()];
+    if (!mode.accept.split(',').some(extension => file.name.toLowerCase().endsWith(extension))) {
+        showFileWarning(`This file does not match ${mode.label} mode. Choose ${mode.extensions}, or switch format.`);
         return;
     }
     if (file.size > 10 * 1024 * 1024) {

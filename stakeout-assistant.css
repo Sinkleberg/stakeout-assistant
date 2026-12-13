@@ -284,3 +284,93 @@ select, input[type="number"] {
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+.import-mode {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+.import-mode label {
+    font-weight: bold;
+}
+.import-mode select {
+    width: fit-content;
+    min-width: 10rem;
+}
+.import-mode p,
+.survey-plan p {
+    color: #535b64;
+    font-size: 0.875rem;
+}
+.survey-plan [hidden] {
+    display: none;
+}
+.survey-plan-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+.survey-plan-controls button {
+    padding: 8px 12px;
+    min-height: 40px;
+    border: 1px solid #8d959d;
+    border-radius: 4px;
+    background: white;
+    color: #25282c;
+    font: inherit;
+    cursor: pointer;
+}
+#surveyPlan {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    background: white;
+    border: 1px solid #d6dadc;
+    border-radius: 6px;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+#surveyPlan[hidden] {
+    display: none;
+}
+#surveyPlan:active {
+    cursor: grabbing;
+}
+#surveyPlan text {
+    fill: #25282c;
+    font: 15px Arial, sans-serif;
+    paint-order: stroke;
+    stroke: white;
+    stroke-width: 2.5px;
+    stroke-linejoin: round;
+}
+.survey-plan-axes path {
+    fill: none;
+    stroke: #535b64;
+    stroke-width: 1.5px;
+}
+.survey-plan-point circle {
+    fill: #3440c9;
+}
+.survey-plan-station rect {
+    fill: #28713a;
+}
+
+@media (max-width: 560px) {
+    #surveyPlan text {
+        font-size: 29px;
+    }
+    .survey-plan-point circle,
+    .survey-plan-station rect {
+        stroke: currentColor;
+        stroke-width: 2px;
+    }
+    .survey-plan-point circle {
+        color: #3440c9;
+    }
+    .survey-plan-station rect {
+        color: #28713a;
+    }
+}

@@ -33,13 +33,22 @@
             </div>
         </div>
 
+        <div class="import-mode">
+            <label for="importMode">Import format</label>
+            <select id="importMode" aria-describedby="importFormatInstructions">
+                <option value="csv">CSV</option>
+                <option value="landxml">LandXML 1.1</option>
+            </select>
+            <p id="importFormatInstructions">Use Name,X,Y,Z,h or named Easting and Northing columns. Height h is optional.</p>
+        </div>
+
         <div class="import-drop" id="fileDrop">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M12 15V3m-4 4 4-4 4 4M4 15v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/>
             </svg>
             <h3>Drag your survey file here</h3>
-            <p>CSV, TXT or LandXML · up to 10 MB</p>
-            <input type="file" id="fileInput" accept=".csv,.txt,.xml,.landxml" hidden>
+            <p id="importExtensions">CSV or TXT · up to 10 MB</p>
+            <input type="file" id="fileInput" accept=".csv,.txt" hidden>
             <button type="button" id="chooseFile">Choose File</button>
         </div>
 
@@ -48,7 +57,7 @@
             <button type="button" id="removeFile">Remove<span class="import-visually-hidden"> selected file</span></button>
         </div>
 
-        <div class="import-csv" id="csvSettings" hidden>
+        <div class="import-csv" id="csvSettings">
             <h3>CSV settings</h3>
             <div class="import-fields">
                 <label>Coordinate order
@@ -67,11 +76,10 @@
             </div>
             <p>For a CSV without a header, select East, North or North, East.</p>
         </div>
-        <p class="import-format-note" id="landxmlNote" hidden>LandXML preserves the coordinate axes declared in the file.</p>
 
         <details class="import-manual" id="manualInput">
             <summary>Paste point data instead</summary>
-            <label for="pointInput">CSV or LandXML</label>
+            <label for="pointInput" id="pointInputLabel">CSV data</label>
             <textarea id="pointInput" rows="4" placeholder="Name,Easting,Northing,Z,h"></textarea>
         </details>
 
@@ -97,6 +105,26 @@
             <tbody></tbody>
         </table>
     </div>
+
+    <section class="container survey-plan" aria-labelledby="surveyPlanHeading">
+        <h2 id="surveyPlanHeading">Survey plan</h2>
+        <p id="surveyPlanStatus" role="status">Load points to preview their positions.</p>
+        <div id="surveyPlanControls" class="survey-plan-controls" hidden>
+            <button type="button" id="planZoomIn">Zoom in</button>
+            <button type="button" id="planZoomOut">Zoom out</button>
+            <button type="button" id="planFit">Fit to survey</button>
+        </div>
+        <svg id="surveyPlan" viewBox="0 0 720 360" role="img" tabindex="0"
+            aria-label="Survey plan with east to the right and north up" aria-describedby="surveyPlanHint" hidden>
+            <g class="survey-plan-axes" aria-hidden="true">
+                <path d="M30 328 H68 M61 322 L68 328 L61 334 M30 328 V290 M24 297 L30 290 L36 297"/>
+                <text x="76" y="333">E</text>
+                <text x="25" y="282">N</text>
+            </g>
+            <g id="surveyPlanMarks"></g>
+        </svg>
+        <p id="surveyPlanHint" hidden>Drag or use the arrow keys to pan. Points use the same scale east and north.</p>
+    </section>
 
     <div class="container hidden" id="calculatedSurveySection">
         <h2>Reduced Survey Observations</h2>

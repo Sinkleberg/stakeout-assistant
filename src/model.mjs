@@ -45,10 +45,19 @@ export function surveyFormat(text, fileName = '') {
     return xmlCandidate || /\.(?:xml|landxml)$/i.test(fileName) ? 'landxml' : 'csv';
 }
 export function importSurveyProject(project, text, fileName = 'Manual points', options = {}) {
-    if (surveyFormat(text, fileName) === 'landxml') {
-        return importLandXMLProject(project, text, fileName, options);
+    const { format, ...parserOptions } = options;
+    if (format !== undefined && format !== 'csv' && format !== 'landxml') {
+        throw new RangeError('Choose CSV or LandXML 1.1 as the import format.');
     }
-    return importCsvProject(project, text, fileName, options);
+    const detected = surveyFormat(text, format === undefined ? fileName : '');
+    if (format !== undefined && detected !== format) {
+        throw new Error(format === 'csv'
+            ? 'The input looks like XML. Select LandXML 1.1 to import it.'
+            : 'The input is not XML. Select CSV for delimited point data.');
+    }
+    return detected === 'landxml'
+        ? importLandXMLProject(project, text, fileName, parserOptions)
+        : importCsvProject(project, text, fileName, parserOptions);
 }
 export function pointById(project, id) {
     const point = project.sourcePoints.find(point => point.id === id);

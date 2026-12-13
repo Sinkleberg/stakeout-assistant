@@ -180,7 +180,7 @@ test('Selecting a headerless CSV exposes its settings before importing any point
 
     assert.equal(control('selectedFileName').textContent, 'survey.csv');
     assert.equal(control('csvSettings').hidden, false);
-    assert.equal(control('landxmlNote').hidden, true);
+    assert.match(control('importFormatInstructions').textContent, /Name,X,Y,Z,h/);
     assert.equal(control('calculatePolar').disabled, true);
     assert.equal(control('pointsTable').tBodies[0].getElementsByTagName('tr').length, 0);
 
@@ -190,8 +190,10 @@ test('Selecting a headerless CSV exposes its settings before importing any point
     assert.equal(control('importStatus').textContent, '3 points loaded');
 });
 
-test('Dropping LandXML in a TXT file uses its content to hide CSV settings', async () => {
+test('LandXML mode accepts XML in a TXT file and hides CSV settings', async () => {
     const control = openFieldbook();
+    control('importMode').value = 'landxml';
+    control('importMode').fire('change');
     const text = fs.readFileSync(new URL('./fixtures/leica-minimal.land.xml', import.meta.url), 'utf8');
     const files = [{ name: 'leica.txt', size: text.length, text: async () => text }];
     let prevented = false;
@@ -199,8 +201,74 @@ test('Dropping LandXML in a TXT file uses its content to hide CSV settings', asy
     await control('loadPoints').fire('click');
     assert.equal(prevented, true);
     assert.equal(control('selectedFileName').textContent, 'leica.txt');
-    assert.equal(control('selectedFileFormat').textContent, 'LandXML');
+    assert.equal(control('selectedFileFormat').textContent, 'LandXML 1.1');
     assert.equal(control('csvSettings').hidden, true);
-    assert.equal(control('landxmlNote').hidden, false);
+    assert.match(control('importFormatInstructions').textContent, /axes declared/);
     assert.equal(control('calculatePolar').disabled, false);
+});
+
+test('Mode changes and rejected imports keep the points, plan and fieldbook', async () => {
+    const control = openFieldbook();
+    const input = control('pointInput'), mode = control('importMode');
+    const load = () => control('loadPoints').fire('click');
+    const view = () => ['pointsTable', 'surveyPlanMarks', 'Field-book-Table'].map(id => control(id).toString());
+    const csv = 'Name,E,N,Z\nA,900,2000,0\nB,900,2030,0\nC,940,2000,0';
+    input.value = csv;
+    await load();
+    control('calculatePolar').fire('click');
+    const original = view();
+
+    mode.value = 'landxml';
+    mode.fire('change');
+    assert.deepEqual(view(), original);
+    assert.equal(control('calculatePolar').disabled, false);
+    await load();
+    assert.match(control('fileWarning').textContent, /input is not XML/);
+    assert.deepEqual(view(), original);
+
+    input.value = '<LandXML>';
+    input.fire('input');
+    await load();
+    assert.match(control('fileWarning').textContent, /Malformed XML/);
+    assert.deepEqual(view(), original);
+});
+
+test('A raw-only LandXML import hides an old plan and reports retained observations', async () => {
+    const control = openFieldbook();
+    const input = control('pointInput'), mode = control('importMode');
+    const load = () => control('loadPoints').fire('click');
+    input.value = 'Name,E,N,Z\nA,900,2000,0';
+    await load();
+    assert.equal(control('surveyPlan').hasAttribute('hidden'), false);
+
+    mode.value = 'landxml';
+    mode.fire('change');
+    const raw = fs.readFileSync(new URL('./fixtures/leica-minimal.land.xml', import.meta.url), 'utf8')
+        .replace(/<CgPoints>[\s\S]*?<\/CgPoints>/, '')
+        .replace('>2004 1003 101.2</TargetPoint>', '></TargetPoint>');
+    input.value = raw;
+    input.fire('input');
+    await load();
+    assert.equal(control('surveyPlan').hasAttribute('hidden'), true);
+    assert.equal(control('surveyPlanMarks').childNodes.length, 0);
+    assert.match(control('surveyPlanStatus').textContent, /requires coordinated points/);
+    assert.match(control('fileWarning').textContent, /2 raw observations \(1 direction-only\)/);
+});
+
+test('Changing format cancels a pending read without replacing the active survey', async () => {
+    const control = openFieldbook();
+    const input = control('pointInput'), mode = control('importMode'), file = control('fileInput');
+    input.value = 'Name,E,N,Z\nA,900,2000,0';
+    await control('loadPoints').fire('click');
+    const plot = control('surveyPlanMarks').toString();
+    const delayed = Promise.withResolvers();
+    file.files = [{ name: 'points.csv', size: 30, text: () => delayed.promise }];
+    file.fire('change');
+    const request = control('loadPoints').fire('click');
+    mode.value = 'landxml';
+    mode.fire('change');
+    delayed.resolve('Name,E,N,Z\nB,940,2030,0');
+    await request;
+    assert.equal(input.value, '');
+    assert.equal(control('surveyPlanMarks').toString(), plot);
 });

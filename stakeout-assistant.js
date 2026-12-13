@@ -1,6 +1,7 @@
-import { createProject, importSurveyProject, surveyFormat, defaultPointHeight, appendStakeout, removeFieldbookEntry, validateConfigurationNumber } from './src/model.mjs';
+import { createProject, importSurveyProject, defaultPointHeight, appendStakeout, removeFieldbookEntry, validateConfigurationNumber } from './src/model.mjs';
 import { kilometresToMetres, radiansToGon } from './src/core/units.mjs';
 import { fieldbookToCsv, CsvValidationError } from './src/io/csv.mjs';
+import { createSurveyPlan } from './src/plan-view.mjs';
 
 const element = id => document.getElementById(id);
 const fixed = (value, digits = 3) => value.toFixed(digits);
@@ -8,6 +9,24 @@ let project = createProject();
 let readSequence = 0;
 let pendingFileRead = null;
 let inputFileName = '';
+const importModes = {
+    csv: {
+        label: 'CSV',
+        instructions: 'Use Name,X,Y,Z,h or named Easting and Northing columns. Height h is optional.',
+        extensions: 'CSV or TXT',
+        accept: '.csv,.txt',
+        placeholder: 'Name,Easting,Northing,Z,h'
+    },
+    landxml: {
+        label: 'LandXML 1.1',
+        instructions: 'Use LandXML 1.1. Exported coordinates keep the axes declared in the file.',
+        extensions: 'XML, LandXML or TXT',
+        accept: '.xml,.landxml,.txt',
+        placeholder: '<LandXML version="1.1" …>'
+    }
+};
+const currentMode = () => element('importMode').value;
+const plan = createSurveyPlan(element('surveyPlan'), element('surveyPlanMarks'));
 
 function textCell(row, value) {
     const cell = row.insertCell();
@@ -41,16 +60,32 @@ function requirePointLoad(message) {
     showFileWarning(message);
 }
 function renderImportInput(status) {
-    const text = element('pointInput').value;
-    const hasText = Boolean(text.trim());
-    const format = hasText ? surveyFormat(text, inputFileName) : '';
+    const mode = importModes[currentMode()];
+    const input = element('pointInput');
     element('selectedFile').hidden = !inputFileName;
     element('selectedFileName').textContent = inputFileName;
-    element('selectedFileFormat').textContent = format === 'landxml' ? 'LandXML' : format === 'csv' ? 'CSV' : '';
-    element('csvSettings').hidden = format !== 'csv';
-    element('landxmlNote').hidden = format !== 'landxml';
-    element('loadPoints').disabled = !hasText;
+    element('selectedFileFormat').textContent = mode.label;
+    element('csvSettings').hidden = currentMode() !== 'csv';
+    element('importFormatInstructions').textContent = mode.instructions;
+    element('importExtensions').textContent = mode.extensions + ' · up to 10 MB';
+    element('fileInput').setAttribute('accept', mode.accept);
+    element('pointInputLabel').textContent = mode.label + ' data';
+    input.setAttribute('placeholder', mode.placeholder);
+    element('loadPoints').disabled = !input.value.trim();
     element('importStatus').textContent = status;
+}
+function renderPlan() {
+    const points = project.sourcePoints;
+    const stations = new Set(project.setups.filter(setup => setup.kind === 'survey').map(setup => setup.pointId));
+    plan.setPoints(points, stations);
+    for (const id of ['surveyPlan', 'surveyPlanControls', 'surveyPlanHint']) {
+        if (points.length) element(id).removeAttribute('hidden');
+        else element(id).setAttribute('hidden', '');
+    }
+    const count = points.length;
+    element('surveyPlanStatus').textContent = count
+        ? `${count} coordinated ${count === 1 ? 'point' : 'points'} from ${project.sourceFiles[0].name}.`
+        : 'The plan requires coordinated points. Raw observations are retained with this survey.';
 }
 function renderPoints() {
     const body = element('pointsTable').tBodies[0];
@@ -130,10 +165,12 @@ function renderFieldbook() {
 function loadInput(text = element('pointInput').value) {
     element('calculatePolar').disabled = true;
     project = importSurveyProject(project, text, inputFileName || 'Manual points', {
+        format: currentMode(),
         csvAxisOrder: element('csvAxisOrder').value,
         csvXYConvention: element('csvXYConvention').value
     });
     renderPoints();
+    renderPlan();
     renderFieldbook();
     renderSurveyReduction();
     element('polarResult').replaceChildren();
@@ -231,6 +268,20 @@ element('loadPoints').addEventListener('click', async () => {
         reportError(error, 'Import cancelled; the loaded points and fieldbook are unchanged.\n');
     }
 });
+element('importMode').addEventListener('change', () => {
+    readSequence++;
+    if (pendingFileRead) {
+        pendingFileRead = null;
+        inputFileName = '';
+    }
+    clearFileWarning();
+    renderImportInput(element('pointInput').value.trim() ? 'Data ready to load in the selected format' : 'No file selected');
+});
+element('planZoomIn').addEventListener('click', () => plan.zoom(1.25));
+element('planZoomOut').addEventListener('click', () => plan.zoom(0.8));
+element('planFit').addEventListener('click', () => plan.fit());
+renderImportInput('No file selected');
+
 element('pointInput').addEventListener('input', () => {
     readSequence++;
     // Editing the textarea takes precedence over an in-flight file selection.
@@ -243,7 +294,7 @@ element('pointInput').addEventListener('input', () => {
 });
 for (const [id, label] of [['csvAxisOrder', 'coordinate order'], ['csvXYConvention', 'X/Y convention']]) {
     element(id).addEventListener('change', () => {
-        if (pendingFileRead || surveyFormat(element('pointInput').value, inputFileName) !== 'csv') return;
+        if (pendingFileRead || currentMode() !== 'csv' || !element('pointInput').value.trim()) return;
         if (element('calculatePolar').disabled) {
             clearFileWarning();
         } else {
@@ -259,8 +310,9 @@ function selectFile(files) {
         return;
     }
     const file = files[0];
-    if (!/\.(?:csv|txt|xml|landxml)$/i.test(file.name)) {
-        showFileWarning('Choose a CSV, TXT or LandXML file.');
+    const mode = importModes[currentMode()];
+    if (!mode.accept.split(',').some(extension => file.name.toLowerCase().endsWith(extension))) {
+        showFileWarning(`This file does not match ${mode.label} mode. Choose ${mode.extensions}, or switch format.`);
         return;
     }
     if (file.size > 10 * 1024 * 1024) {

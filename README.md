@@ -5,7 +5,7 @@ Stakeout Assistant prepares a fieldbook for total-station stakeout from CSV coor
 ## How to use it
 
 1. Download the [standalone HTML file](dist/stakeout-assistant.html) and open it in your browser. It works offline.
-2. Drop a CSV or LandXML file into the import area, select one with **Choose File**, or open **Paste point data instead**. For CSV rows without a header, select **East, North** or **North, East** under **CSV settings**. Then click **Load Points**. To try the tool, use the [sample CSV](tests/fixtures/example.csv).
+2. Select **CSV** or **LandXML 1.1** under **Import format**. Drop a file, use **Choose File**, or paste the contents, then click **Load Points**. A successful import updates the point list and plan. For CSV rows without a header, select **East, North** or **North, East** under **CSV settings**. To try the tool, use the [sample CSV](tests/fixtures/example.csv).
 3. Select the station, orientation and target points. With the sample, use `ST1` as the station, `OR1` as the orientation and `P1` as the target.
 4. Click **Calculate and add row to Fieldbook**. Repeat for each target, then click **Download Field-book CSV** before closing or refreshing the page.
 
@@ -14,3 +14,5 @@ For your own CSV, use a header such as `Name,Easting,Northing,Z,h` or `Name,Nort
 Coordinates and ground elevation are in metres. The optional `h` is the instrument height at a station or the prism height at a target. It defaults to zero.
 
 After editing the point data or changing the CSV order or X/Y convention, click **Load Points** again. A successful load enables **Calculate**.
+
+The offline **Survey plan** shows exported Cartesian points with east to the right and north up at the same scale. Drag or use the arrow keys to pan. Use **Fit to survey** to restore the initial view. LandXML with raw observations and no coordinated points retains the observations without plotting invented points. Switching modes or rejecting a file leaves the existing point list, plan and fieldbook in place.
